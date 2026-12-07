@@ -13,6 +13,7 @@ import (
 	"kaja-backend/internal/audit"
 	"kaja-backend/internal/config"
 	"kaja-backend/internal/handlers"
+	"kaja-backend/internal/reports"
 	"kaja-backend/internal/sync"
 	"gorm.io/gorm"
 )
@@ -136,6 +137,9 @@ func Setup(db *gorm.DB, cfg *config.Config) *gin.Engine {
 
 		// Auditoría y seguridad (Fase 4)
 		audit.RegisterRoutes(api, audit.NewAuditService(db))
+
+		// Reportes y Dashboards (Fase 5)
+		reports.RegisterRoutes(api, reports.NewDashboardService(db))
 	}
 
 	// Rutas públicas (sin auth requerida pero con headers opcionales)

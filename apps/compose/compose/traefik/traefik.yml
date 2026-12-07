@@ -1,0 +1,44 @@
+defaultEntryPoints:
+  - "http"
+  - "https"
+
+entryPoints:
+  http:
+    address: ":80"
+    http:
+      redirections:
+        entrypoint:
+          to: https
+          scheme: https
+  https:
+    address: ":443"
+
+certificates:
+  - certFile: /certs/cert.pem
+    keyFile: /certs/key.pem
+
+api:
+  insecure: false
+  dashboard: true
+
+log:
+  filePath: /logs/traefik.log
+  level: INFO
+
+pilots:
+  docker:
+    endpoint: "unix:///var/run/docker.sock"
+    exposedBy: "traefik"
+  file:
+    filename: /dynamic-conf.yml
+    watch: true
+
+providers:
+  docker:
+    network: "kaja-net"
+    endpoint: "unix:///var/run/docker.sock"
+    interval: 30
+    defaultRule: "HostSufix(`-kaja.xprad.com`)"
+    exposedByDefault: false
+  file:
+    directory: /dynamic

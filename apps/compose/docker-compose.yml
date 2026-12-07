@@ -1,0 +1,58 @@
+version: '3.8'
+
+services:
+  # Backend Go - Puerto 3000
+  backend:
+    build: ./compose/backend
+    container_name: kaja-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://kaja_user:kaja_secure_password_2026@db:5432/kaja_db?sslmode=disable
+      JWT_SECRET: change-this-very-secure-secret-key-minimum-32-characters-long!
+      NODE_ENV: production
+      SERVER_PORT: "3000"
+    ports:
+      - "3000:3000"
+
+  # Base de datos PostgreSQL - Puerto alternativo 5433
+  db:
+    image: postgres:16-alpine
+    container_name: kaja-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kaja_db
+      POSTGRES_USER: kaja_user
+      POSTGRES_PASSWORD: kaja_secure_password_2026
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kaja_user -d kaja_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Adminer para gestión de BD - Puerto 8083
+  adminer:
+    image: adminer:latest
+    container_name: kaja-adminer
+    restart: unless-stopped
+    ports:
+      - "8083:8080"
+
+  # Frontend nginx - Puerto 8084
+  frontend:
+    image: nginx:alpine
+    container_name: kaja-frontend
+    restart: unless-stopped
+    ports:
+      - "8084:80"
+    volumes:
+      - ./frontend/dist:/usr/share/nginx/html:ro
+
+volumes:
+  pg_data:

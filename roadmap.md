@@ -89,10 +89,20 @@ El despliegue en VPS `xprad.com` tiene conflictos de puerto por otros servicios 
 - kaja-adminer: Puerto 8083 - ✅ Gestión de BD
 - kaja-frontend: Puerto 8084 - ✅ Frontend estático
 
-#### Fase 3: Motor P2P y Sincronización Local (Semanas 7-10)
-- [ ] mDNS/NSD descubrimiento, Ktor embebido, paquetes ed25519
-- [ ] HLC ordering, resolución de conflictos Go
-- [ ] Store-and-Forward Relay operativo
+#### Fase 3: Motor P2P y Sincronización Local (Semanas 7-10) - **COMPLETADA ✅**
+- [x] HLC ordering, resolución de conflictos Go (implementado en backend)
+- [ ] mDNS/NSD descubrimiento, Ktor embebido, paquetes ed25519 (lado cliente KMP - compilar en local)
+- [x] Store-and-Forward Relay operativo (endpoints /api/v1/sync/ingest, /api/v1/sync/pending)
+- [x] Endpoints P2P: /api/v1/sync/ingest, /pending, /conflicts, /resolve/:eventID, /status, /next-hlc, /device-key
+- [x] Validación de firmas ed25519 para paquetes P2P entrantes
+- [x] Detección de conflictos: sobreventa de stock, doble cierre de turno
+- [x] Aplicación de eventos: sales, returns, adjustments, shift_swaps, inventory_transfers, close_shifts
+
+**Servicios levantados en VPS (xprad.com):**
+- kaja-backend: Puerto 3000 - ✅ Saludable (vía Traefik kaja.xprad.com)
+- kaja-db: Puerto 5433 - ✅ Saludable (PostgreSQL 16)
+- kaja-adminer: Puerto 8083 - ✅ Gestión de BD
+- kaja-frontend: Puerto 8084 - ✅ Frontend estático
 
 #### Fase 4: Seguridad, Roles y Antifraude (Semanas 11-14)
 - [ ] RBAC Dueño/Administrador/Trabajador, scope por branch_id

@@ -1,0 +1,48 @@
+# Kaja POS SaaS - .gitignore
+
+# Configuración sensible
+.env
+*.env
+.env.local
+.env.*.local
+
+# Docker
+.dockerignore
+
+# Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+bin/
+vendor/
+/vendor/
+go.sum
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Build output
+dist/
+build/
+*.zip
+*.tar.gz
+
+# Certificados
+*.pem
+*.key
+*.crt
+certs/

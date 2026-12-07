@@ -11,7 +11,6 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
-	"kaja-backend/internal/config"
 	"kaja-backend/internal/models"
 )
 

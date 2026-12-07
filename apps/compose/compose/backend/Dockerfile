@@ -11,8 +11,8 @@ RUN go mod download
 # Copiar todo el código fuente
 COPY . .
 
-# Construir la aplicación
-RUN go build -o kaja-backend ./cmd/api/
+# Construir la aplicación estáticamente (sin dependencias de libc)
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o kaja-backend ./cmd/api/
 
 # Etapa final: imagen ligera
 FROM alpine:3.19
@@ -29,5 +29,5 @@ EXPOSE 3000
 CMD ["./kaja-backend"]
 
 # Metadata
-LABEL org.opencontainers.image.source="https://github.com/kaja/saas-pos"
-LABEL org.opencontainers.image.version="1.0.0"
+LABEL org.opencontainers.image.source=https://github.com/kaja/saas-pos
+LABEL org.containers.image.version=1.0.0

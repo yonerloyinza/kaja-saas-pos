@@ -78,6 +78,8 @@ func Setup(db *gorm.DB, cfg *config.Config) *gin.Engine {
 
 		// Endpoint para generar token de vinculación (Dueño)
 		auth.POST("/generate-token", handlers.GenerateActivationToken(db))
+		// Endpoint para validar token de vinculación
+		auth.GET("/validate-activation-token", handlers.ValidateActivationToken(db))
 	}
 
 	// API REST principal (requiere auth)
@@ -115,6 +117,33 @@ func Setup(db *gorm.DB, cfg *config.Config) *gin.Engine {
 		api.GET("/inventory", handlers.ListInventory(db))
 		api.PUT("/inventory", handlers.UpdateInventory(db))
 		api.POST("/inventory/adjustment", handlers.AdjustInventory(db))
+
+		// Recetas (restaurante)
+		api.GET("/recipes", handlers.ListRecipeItems(db))
+		api.POST("/recipes", handlers.CreateRecipeItem(db))
+
+		// Mesas (restaurante)
+		api.GET("/tables", handlers.ListTables(db))
+		api.POST("/tables", handlers.CreateTable(db))
+		api.PUT("/tables/:id", handlers.UpdateTable(db))
+
+		// Órdenes/Comandas (restaurante)
+		api.GET("/orders", handlers.ListOrders(db))
+		api.POST("/orders", handlers.CreateOrder(db))
+		api.GET("/orders/:id", handlers.GetOrder(db))
+		api.PUT("/orders/:id", handlers.UpdateOrder(db))
+		api.POST("/orders/:id/items", handlers.AddOrderItem(db))
+		api.PUT("/orders/items/:itemId/status", handlers.UpdateOrderItemStatus(db))
+		api.POST("/orders/:id/close", handlers.CloseOrderToSale(db))
+
+		// Roles y permisos (RBAC)
+		api.GET("/roles", handlers.ListRoles(db))
+		api.POST("/roles", handlers.CreateRole(db))
+		api.GET("/permissions", handlers.ListPermissions(db))
+		api.POST("/permissions", handlers.GrantPermission(db))
+
+		// Login rápido por PIN
+		auth.POST("/login-pin", handlers.LoginByPin(db))
 
 		// Mermas
 		api.POST("/shrinkages", handlers.CreateShrinkage(db))

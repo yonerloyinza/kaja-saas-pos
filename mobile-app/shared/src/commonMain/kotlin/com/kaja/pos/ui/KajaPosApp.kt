@@ -9,154 +9,243 @@ import com.kaja.pos.network.*
 import com.kaja.pos.p2p.*
 import com.kaja.pos.security.*
 import com.kaja.pos.domain.*
+import com.kaja.pos.data.*
 
-// Punto de entrada principal de la aplicación Kaja POS
+// Punto de entrada principal de la aplicación Kaja POS (Retail + Restaurante)
 @Composable
 fun KajaPosApp() {
-    // Inicializar servicios
+    // Servicios
     val coroutineScope = rememberCoroutineScope()
     val securityService = remember { createSecurityService() }
     val activationService = remember { createActivationTokenService() }
     val apiClient = remember { createApiClient("https://kaja.xprad.com", coroutineScope.coroutineContext) }
     val p2pManager = remember { createP2pManager(coroutineScope) }
-    
-    val useCases = remember {
-        createUseCases(apiClient, p2pManager, securityService, activationService)
-    }
+    val localData = remember { createInMemoryLocalDataSource() }
 
-    // Estado de navegación
-    var currentScreen by remember { mutableStateOf(Screen.Welcome) }
+    // Estado de sesión
     var isDeviceLinked by remember { mutableStateOf(securityService.isDeviceLinked()) }
+    var tenantId by remember { mutableStateOf<String?>(null) }
+    var userId by remember { mutableStateOf<String?>(null) }
+    var role by remember { mutableStateOf<String?>(null) }
+    var businessMode by remember { mutableStateOf<String?>(null) }
+    var currentScreen by remember { mutableStateOf<Screen>(Screen.Welcome) }
     var syncResult by remember { mutableStateOf<String?>(null) }
+    var selectedTable by remember { mutableStateOf<TableEntity?>(null) }
+
+    val useCases = remember {
+        createUseCases(
+            apiClient = apiClient,
+            syncManager = p2pManager,
+            localData = localData,
+            securityService = securityService,
+            activationService = activationService,
+            deviceId = securityService.getDeviceId() ?: "device-unknown",
+            backendUrl = "https://kaja.xprad.com",
+            tenantId = tenantId ?: "",
+            userId = userId ?: ""
+        )
+    }
 
     // Navegación
     when (currentScreen) {
         Screen.Welcome -> {
-            if (isDeviceLinked) {
-                MainScreen(
+            if (isDeviceLinked && tenantId != null) {
+                RoleBasedScreen(
+                    role = role ?: "CASHIER",
+                    businessMode = businessMode ?: "RETAIL",
+                    onLogout = {
+                        securityService.unlinkDevice()
+                        isDeviceLinked = false
+                        tenantId = null
+                        userId = null
+                        role = null
+                        businessMode = null
+                        currentScreen = Screen.Welcome
+                    },
                     onNavigateToPos = { currentScreen = Screen.Pos },
                     onNavigateToInventory = { currentScreen = Screen.Inventory },
                     onNavigateToShift = { currentScreen = Screen.Shift },
                     onNavigateToSync = { currentScreen = Screen.Sync },
-                    onLogout = {
-                        securityService.unlinkDevice()
-                        isDeviceLinked = false
-                        currentScreen = Screen.Welcome
-                    }
+                    onNavigateToTables = { currentScreen = Screen.Tables },
+                    onNavigateToOrders = { currentScreen = Screen.Orders },
+                    onNavigateToKDS = { currentScreen = Screen.KDS },
+                    onNavigateToRecipes = { currentScreen = Screen.Recipes }
                 )
             } else {
                 WelcomeScreen(
-                    onNavigateToPos = {},
+                    onNavigateToPos = { currentScreen = Screen.LoginByPin },
                     onNavigateToInventory = {},
                     onNavigateToShift = {},
                     onNavigateToSync = {}
                 )
             }
         }
+        Screen.LoginByPin -> {
+            LoginByPinScreen(
+                onLoginSuccess = {
+                    tenantId = "tenant-001"
+                    userId = "user-001"
+                    role = "CASHIER"
+                    businessMode = "HYBRID"
+                    isDeviceLinked = true
+                    currentScreen = Screen.RoleBased
+                },
+                onBack = { currentScreen = Screen.Welcome }
+            )
+        }
+        Screen.RoleBased -> {
+            RoleBasedScreen(
+                role = role ?: "CASHIER",
+                businessMode = businessMode ?: "RETAIL",
+                onLogout = {
+                    securityService.unlinkDevice()
+                    isDeviceLinked = false
+                    tenantId = null
+                    userId = null
+                    role = null
+                    businessMode = null
+                    currentScreen = Screen.Welcome
+                },
+                onNavigateToPos = { currentScreen = Screen.Pos },
+                onNavigateToInventory = { currentScreen = Screen.Inventory },
+                onNavigateToShift = { currentScreen = Screen.Shift },
+                onNavigateToSync = { currentScreen = Screen.Sync },
+                onNavigateToTables = { currentScreen = Screen.Tables },
+                onNavigateToOrders = { currentScreen = Screen.Orders },
+                onNavigateToKDS = { currentScreen = Screen.KDS },
+                onNavigateToRecipes = { currentScreen = Screen.Recipes }
+            )
+        }
         Screen.Pos -> {
             PosScreen(
-                onBack = { currentScreen = Screen.Main },
+                onBack = { currentScreen = Screen.RoleBased },
                 onSaleCompleted = { sale ->
                     val result = useCases.createSale.execute(sale)
-                    currentScreen = Screen.Main
+                    currentScreen = Screen.RoleBased
                 }
             )
         }
         Screen.Inventory -> {
-            InventoryScreen(onBack = { currentScreen = Screen.Main })
+            InventoryScreen(onBack = { currentScreen = Screen.RoleBased })
         }
         Screen.Shift -> {
             ShiftScreen(
-                onBack = { currentScreen = Screen.Main },
+                onBack = { currentScreen = Screen.RoleBased },
                 onCloseShift = { shift ->
                     val result = useCases.closeShift.execute(shift)
-                    currentScreen = Screen.Main
+                    currentScreen = Screen.RoleBased
                 }
             )
         }
         Screen.Sync -> {
             SyncScreen(
-                onBack = { currentScreen = Screen.Main },
+                onBack = { currentScreen = Screen.RoleBased },
                 syncManager = p2pManager,
                 onSyncCompleted = {
                     syncResult = "Sincronización completada"
-                    currentScreen = Screen.Main
+                    currentScreen = Screen.RoleBased
                 }
             )
+        }
+        Screen.Tables -> {
+            TableScreen(
+                onBack = { currentScreen = Screen.RoleBased },
+                onSelectTable = { table ->
+                    selectedTable = table
+                    currentScreen = Screen.OrderDetail
+                }
+            )
+        }
+        Screen.OrderDetail -> {
+            val table = selectedTable.value
+            if (table != null) {
+                OrderScreen(
+                    onBack = { currentScreen = Screen.Tables },
+                    table = table,
+                    onAddItem = { item ->
+                        // Agregar ítem a la orden local (en producción conectar a UseCase)
+                    },
+                    onCloseOrder = {
+                        useCases.closeOrderToSale.execute(table.id)
+                        currentScreen = Screen.RoleBased
+                    }
+                )
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text("No hay mesa seleccionada", style = MaterialTheme.typography.bodyMedium)
+                    Button(onClick = { currentScreen = Screen.Tables }) {
+                        Text("Volver a mesas")
+                    }
+                }
+            }
+        }
+        Screen.KDS -> {
+            KDSScreen(
+                onBack = { currentScreen = Screen.RoleBased },
+                onMarkPreparing = { itemId ->
+                    useCases.updateOrderItemStatus.execute(itemId, "PREPARING")
+                },
+                onMarkReady = { itemId ->
+                    useCases.updateOrderItemStatus.execute(itemId, "READY")
+                },
+                onMarkServed = { itemId ->
+                    useCases.updateOrderItemStatus.execute(itemId, "SERVED")
+                }
+            )
+        }
+        Screen.Recipes -> {
+            Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                TopAppBar(
+                    title = { Text("Recetas") },
+                    navigationIcon = { IconButton(onClick = { currentScreen = Screen.RoleBased }) {
+                        androidx.compose.material3.Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Outlined.ArrowBack,
+                            contentDescription = "Volver"
+                        )
+                    }}
+                )
+                Text("Gestión de recetas (conectada al backend)",
+                    style = MaterialTheme.typography.bodyMedium)
+            }
         }
     }
 }
 
-// Pantalla principal (después de vincular)
+// Pantalla de navegación basada en rol
 @Composable
-fun MainScreen(
+fun RoleBasedScreen(
+    role: String,
+    businessMode: String,
+    onLogout: () -> Unit,
     onNavigateToPos: () -> Unit,
     onNavigateToInventory: () -> Unit,
     onNavigateToShift: () -> Unit,
     onNavigateToSync: () -> Unit,
-    onLogout: () -> Unit
+    onNavigateToTables: () -> Unit,
+    onNavigateToOrders: () -> Unit,
+    onNavigateToKDS: () -> Unit,
+    onNavigateToRecipes: () -> Unit
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp)
-    ) {
-        Text(
-            text = "Bienvenido a Kaja POS",
-            style = MaterialTheme.typography.headlineMedium
-        )
-        Spacer(modifier = Modifier.height(24.dp))
-        
-        Text(
-            text = "Seleccione una opción:",
-            style = MaterialTheme.typography.bodyMedium
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        
-        Button(
-            onClick = onNavigateToPos,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-        ) {
-            Text("🛒 Nueva Venta")
-        }
-        Spacer(modifier = Modifier.height(12.dp))
-        
-        Button(
-            onClick = onNavigateToInventory,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-        ) {
-            Text("📦 Inventario")
-        }
-        Spacer(modifier = Modifier.height(12.dp))
-        
-        Button(
-            onClick = onNavigateToShift,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
-        ) {
-            Text("🕐 Turno / Cierre")
-        }
-        Spacer(modifier = Modifier.height(12.dp))
-        
-        Button(
-            onClick = onNavigateToSync,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-        ) {
-            Text("🔄 Sincronización P2P")
-        }
-        Spacer(modifier = Modifier.height(24.dp))
-        
-        Button(
-            onClick = onLogout,
-            colors = ButtonDefaults.buttonColors(containerColor = Color.Red)
-        ) {
-            Text("Cerrar Sesión")
-        }
-    }
+    RoleNavigationScreen(
+        role = role,
+        businessMode = businessMode,
+        onLogout = onLogout,
+        onNavigateToPos = onNavigateToPos,
+        onNavigateToInventory = onNavigateToInventory,
+        onNavigateToShift = onNavigateToShift,
+        onNavigateToSync = onNavigateToSync,
+        onNavigateToTables = onNavigateToTables,
+        onNavigateToOrders = onNavigateToOrders,
+        onNavigateToKDS = onNavigateToKDS,
+        onNavigateToRecipes = onNavigateToRecipes
+    )
 }
 
 // Enum de pantallas
 enum class Screen {
-    Welcome, Main, Pos, Inventory, Shift, Sync
+    Welcome, LoginByPin, RoleBased, Main, Pos, Inventory, Shift, Sync, Tables, OrderDetail, KDS, Recipes
 }

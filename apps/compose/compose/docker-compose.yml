@@ -1,29 +1,27 @@
 version: '3.8'
 
 services:
-  # Traefik Reverse Proxy
-  traefik:
-    image: traefik:latest
-    container_name: traefik-kaja
+  # Backend Go - Puerto alternativo 3001 (3000 ocupado en el entorno)
+  backend:
+    build: ./backend
+    container_name: kaja-backend
     restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://kaja_user:kaja_secure_password_2026@db:5432/kaja_db?sslmode=disable
+      JWT_SECRET: change-this-very-secure-secret-key-minimum-32-characters-long!
+      NODE_ENV: production
+      SERVER_PORT: 3000
+    expose:
+      - 3000
     ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - /etc/traefik:/etc/traefik:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.traefik.entrypoints=web"
-      - "traefik.http.routers.traefik.rule=Host(traefik-system)"
-      - "traefik.http.routers.traefik.tls.certresolver=letsencrypt"
-      - "traefik.http.services.traefik.loadbalancer.server.port=8080"
-      - "traefik.http.routers.traefik.dashboard.entrypoints=web"
-      - "traefik.http.routers.traefik.dashboard.rule=Host(traefik.dashboard)"
-      - "traefik.http.routers.traefik.dashboard.tls.certresolver=letsencrypt"
-      - "traefik.http.routers.traefik.dashboard.service=api@internal"
+      - "3001:3000"
+    networks:
+      - kaja-net
 
-  # Base de datos PostgreSQL
+  # Base de datos PostgreSQL - Puerto alternativo 5434 (5432/5433 ocupados)
   db:
     image: postgres:16-alpine
     container_name: kaja-db
@@ -31,44 +29,44 @@ services:
     environment:
       POSTGRES_DB: kaja_db
       POSTGRES_USER: kaja_user
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secure_password_default}
+      POSTGRES_PASSWORD: kaja_secure_password_2026
     volumes:
       - pg_data:/var/lib/postgresql/data
-    labels:
-      - "traefik.enable=false"
+    ports:
+      - "5434:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U kaja_user -d kaja_db"]
+      test: [CMD-SHELL, pg_isready -U kaja_user -d kaja_db]
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - kaja-net
 
-  # Adminer para gestión de BD (solo desarrollo)
+  # Adminer para gestión de BD - Puerto alternativo 8085
   adminer:
     image: adminer:latest
     container_name: kaja-adminer
     restart: unless-stopped
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.kaja-adminer.entrypoints=web"
-      - "traefik.http.routers.kaja-adminer.rule=Host(adminer.kaja.xprad.com)"
-      - "traefik.http.routers.kaja-adminer.tls.certresolver=letsencrypt"
-      - "traefik.http.services.kaja-adminer.loadbalancer.server.port=8080"
+    ports:
+      - "8085:8080"
+    networks:
+      - kaja-net
 
-  # Frontend nginx (sirve archivos estáticos)
+  # Frontend nginx - Puerto alternativo 8086
   frontend:
     image: nginx:alpine
     container_name: kaja-frontend
     restart: unless-stopped
     ports:
-      - "8080:80"
+      - "8086:80"
     volumes:
       - ./frontend/dist:/usr/share/nginx/html:ro
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.kaja-frontend.entrypoints=web"
-      - "traefik.http.routers.kaja-frontend.rule=Host(kaja.xprad.com) && PathPrefix(`/ui`)"
-      - "traefik.http.routers.kaja-frontend.tls.certresolver=letsencrypt"
-      - "traefik.http.services.kaja-frontend.loadbalancer.server.port=80"
+    networks:
+      - kaja-net
+
+networks:
+  kaja-net:
+    driver: bridge
 
 volumes:
   pg_data:

@@ -8,6 +8,8 @@ kotlinx-serialization = "1.6.3"
 kotlinx-coroutines = "1.8.0"
 coil = "2.6.0"
 sqldelight = "1.6.2"
+kotlinx-crypto = "0.7.0"
+jmdns = "3.5.6"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version = "1.12.0" }
@@ -17,14 +19,22 @@ androidx-lifecycle-livedata-ktx = { group = "androidx.lifecycle", name = "lifecy
 ktor-client-core = { group = "io.ktor", name = "ktor-client-core-jvm", version = "2.3.7" }
 ktor-client-content-negotiation = { group = "io.ktor", name = "ktor-client-content-negotiation-jvm", version = "2.3.7" }
 ktor-serialization-json = { group = "io.ktor", name = "ktor-serialization-json-jvm", version = "2.3.7" }
+ktor-server-core = { group = "io.ktor", name = "ktor-server-core-jvm", version = "2.3.7" }
+ktor-server-ktor-io = { group = "io.ktor", name = "ktor-server-ktor-io-jvm", version = "2.3.7" }
+ktor-server-core-common = { group = "io.ktor", name = "ktor-server-core", version = "2.3.7" }
+ktor-client-cio = { group = "io.ktor", name = "ktor-client-cio-jvm", version = "2.3.7" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version = "1.8.0" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version = "1.6.3" }
+kotlinx-crypto-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-crypto-core", version = "0.7.0" }
 compose-runtime = { group = "androidx.compose.runtime", name = "runtime", version = "1.6.8" }
 compose-foundation = { group = "androidx.compose.foundation", name = "foundation", version = "1.6.8" }
 compose-material = { group = "androidx.compose.material", name = "material", version = "1.6.8" }
 compose-ui = { group = "androidx.compose.ui", name = "ui", version = "1.6.8" }
 material3 = { group = "com.google.android.material", name = "material3", version = "1.2.0" }
 coil-compose = { group = "io.coil-kt.coil", name = "coil-compose", version = "2.6.0" }
+sqldelight-runtime = { group = "app.cash.sqldelight", name = "runtime", version = "1.6.2" }
+sqldelight-android = { group = "app.cash.sqldelight", name = "android-driver", version = "1.6.2" }
+jmdns = { group = "org.jmdns", name = "jmdns", version = "3.5.6" }
 
 [plugins]
 multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }

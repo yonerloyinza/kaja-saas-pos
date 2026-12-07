@@ -1,9 +1,8 @@
 plugins {
-    alias(libs.plugins.multiplatform) apply false
+    alias(libs.plugins.multiplatform)
     alias(libs.plugins.application) apply false
     alias(libs.plugins.compose) apply false
-    alias(libs.plugins.serialization) apply false
-    alias(libs.plugins.sqldelight) apply false
+    alias(libs.plugins.serialization)
 }
 
 kotlin {
@@ -44,8 +43,10 @@ kotlin {
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.content.negotiation)
                 implementation(libs.ktor.serialization.json)
+                implementation(libs.ktor.client.cio)
                 implementation(libs.kotlinx.coroutines.core)
                 implementation(libs.kotlinx.serialization.json)
+                implementation(libs.kotlinx.crypto.core)
                 implementation(libs.compose.runtime)
                 implementation(libs.compose.foundation)
                 implementation(libs.compose.material)
@@ -57,6 +58,9 @@ kotlin {
         val androidMain by getting {
             dependencies {
                 implementation(libs.androidx.activity.compose)
+                implementation(libs.jmdns)
+                implementation(libs.ktor.server.core)
+                implementation(libs.ktor.server.ktor.io)
             }
         }
         val iosMain by getting {

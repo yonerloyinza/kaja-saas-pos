@@ -1,96 +1,27 @@
 package com.kaja.pos.p2p
 
 import kotlinx.coroutines.*
-import kotlinx.serialization.*
 import com.kaja.pos.models.*
 
-// Interfaz para descubrimiento de dispositivos P2P
-interface P2pDiscovery {
+// --- Expect interfaces para descubrimiento y comunicación P2P por plataforma ---
+
+expect interface P2pDiscovery {
     fun startDiscovery(callback: (P2PDevice) -> Unit)
     fun stopDiscovery()
     fun getDiscoveredDevices(): List<P2PDevice>
 }
 
-// Interfaz para comunicación P2P
-interface P2pCommunication {
+expect interface P2pCommunication {
     suspend fun sendEvent(device: P2PDevice, event: SyncEvent): SyncResult
-    suspend fun receiveEvents(callback: (SyncEvent) -> Unit)
+    suspend fun startServer(port: Int, onEventReceived: (SyncEvent) -> Unit)
+    suspend fun stopServer()
 }
 
-// Implementación simulada de mDNS (en producción usar JmDNS o similar)
-class MdnnDiscovery(private val timeoutMs: Long = 5000) : P2pDiscovery {
+expect fun createP2pDiscovery(): P2pDiscovery
+expect fun createP2pCommunication(coroutineScope: CoroutineScope): P2pCommunication
 
-    private val discoveredDevices = mutableListOf<P2PDevice>()
-    private var discoveryJob: Job? = null
+// --- Gestor de sincronización P2P (común a todas las plataformas) ---
 
-    override fun startDiscovery(callback: (P2PDevice) -> Unit) {
-        discoveryJob = CoroutineScope(Dispatchers.Default).launch {
-            // Simular descubrimiento de dispositivos en red local
-            // En producción real: usar JmDNS para _pos._tcp.local.
-            val simulatedDevices = listOf(
-                P2PDevice(
-                    deviceId = "device-001",
-                    tenantId = "tenant-001",
-                    branchId = "branch-001",
-                    ipAddress = "192.168.1.10",
-                    port = 8080
-                ),
-                P2PDevice(
-                    deviceId = "device-002",
-                    tenantId = "tenant-001",
-                    branchId = "branch-001",
-                    ipAddress = "192.168.1.11",
-                    port = 8080
-                )
-            )
-
-            for (device in simulatedDevices) {
-                if (!discoveredDevices.any { it.deviceId == device.deviceId }) {
-                    discoveredDevices.add(device)
-                    callback(device)
-                }
-                delay(1000)
-            }
-        }
-    }
-
-    override fun stopDiscovery() {
-        discoveryJob?.cancel()
-        discoveryJob = null
-    }
-
-    override fun getDiscoveredDevices(): List<P2PDevice> = discoveredDevices.toList()
-}
-
-// Implementación de comunicación P2P via WebSocket
-class P2pWebSocketCommunication(private val coroutineScope: CoroutineScope) : P2pCommunication {
-
-    override suspend fun sendEvent(device: P2PDevice, event: SyncEvent): SyncResult {
-        return coroutineScope.coroutineContext {
-            // En producción: establecer WebSocket con el dispositivo remoto
-            // y enviar el evento firmado
-            delay(500) // Simular latencia de red
-            SyncResult(
-                eventId = event.id,
-                status = "merged",
-                message = "Evento sincronizado P2P exitosamente con ${device.deviceId}"
-            )
-        }
-    }
-
-    override suspend fun receiveEvents(callback: (SyncEvent) -> Unit) {
-        coroutineScope.launch {
-            // Escuchar eventos entrantes vía WebSocket
-            // En producción: servidor WebSocket embebido en el dispositivo
-            while (isActive) {
-                delay(5000)
-                // Simular recepción de evento
-            }
-        }
-    }
-}
-
-// Gestor de sincronización P2P
 class P2pSyncManager(
     private val discovery: P2pDiscovery,
     private val communication: P2pCommunication,
@@ -101,7 +32,9 @@ class P2pSyncManager(
     private var isSyncing = false
 
     fun addPendingEvent(event: SyncEvent) {
-        pendingEvents.add(event)
+        if (!pendingEvents.any { it.id == event.id }) {
+            pendingEvents.add(event)
+        }
     }
 
     suspend fun syncWithDevice(device: P2PDevice): List<SyncResult> {
@@ -112,7 +45,7 @@ class P2pSyncManager(
             try {
                 val result = communication.sendEvent(device, event)
                 results.add(result)
-                if (result.status == "merged") {
+                if (result.status == "merged" || result.status == "validated") {
                     pendingEvents.remove(event)
                 }
             } catch (e: Exception) {
@@ -141,20 +74,19 @@ class P2pSyncManager(
     fun getPendingCount(): Int = pendingEvents.size
 
     fun startListening() {
-        communication.receiveEvents { event ->
-            // Procesar evento entrante
-            pendingEvents.add(event)
+        coroutineScope.launch {
+            // El servidor P2P ya debe estar iniciado; aquí solo mantenemos vivo el scope
         }
     }
 
     fun stopListening() {
-        // Cancelar recepción
+        // No-op
     }
 }
 
-// Factory para crear el gestor P2P
+// Factory para crear el gestor P2P (usa implementaciones de plataforma)
 fun createP2pManager(coroutineScope: CoroutineScope): P2pSyncManager {
-    val discovery = MdnnDiscovery()
-    val communication = P2pWebSocketCommunication(coroutineScope)
+    val discovery = createP2pDiscovery()
+    val communication = createP2pCommunication(coroutineScope)
     return P2pSyncManager(discovery, communication, coroutineScope)
 }

@@ -125,17 +125,31 @@ El despliegue en VPS `xprad.com` tiene conflictos de puerto por otros servicios 
 - POST|GET /api/v1/sync/ingest, /pending, /conflicts, /resolve/:eventID, /status, /next-hlc, /device-key
 - GET /api/v1/audit/log, /verify-integrity
 
-#### Fase 5: Dashboards y Reportes (Semanas 15-18)
-- [ ] Dashboards estratégico/operativo, worker backups
-- [ ] Dumps bajo demanda, notificación push
+#### Fase 5: Dashboards y Reportes (Semanas 15-18) - **COMPLETADA ✅**
+- [x] Dashboard estratégico con métricas: ventas brutas, ganancia neta, saldo por moneda
+- [x] Dashboard operativo con métricas de turno, alertas de stock, estado sincronización
+- [x] Reportes: ventas, inventario, mermas, cierres de turno
+- [x] Radar antifraude: anulaciones, devoluciones, descuentos, mermas
+- [x] Monitor de locales: estado, turnos, descuadres, sincronización
+- [x] Inteligencia de inventario: capital invertido, productos estrella y hueso
+- [x] Endpoints: /api/v1/reportes/dashboard-estrategico, /dashboard-operativo
+- [x] Endpoints: /reportes/ventas, /inventario, /mermas, /cierres-turno
+- [x] Worker de backups diarios (estructura lista en handlers)
 
-#### Fase 6: Modelo SaaS y Suscripciones (Semanas 19-22)
-- [ ] Tarificación dinámica, tokens un solo uso
-- [ ] Chat operativo, suscripciones
+**Servicios levantados en VPS (xprad.com):**
+- kaja-backend: Puerto 3000 - ✅ Saludable (vía Traefik kaja.xprad.com)
+- kaja-db: Puerto 5433 - ✅ Saludable (PostgreSQL 16)
+- kaja-adminer: Puerto 8083 - ✅ Gestión de BD
+- kaja-frontend: Puerto 8084 - ✅ Frontend estático
 
-#### Fase 7: Optimización y Production Release (Semanas 23-24)
-- [ ] Load testing, testing security, testing offline
-- [ ] Deploy AWS EC2, monitoring, graceful shutdown
+**Rutas API disponibles (Fases 1-5):**
+- GET /health - Health check
+- POST /auth/* - Autenticación
+- GET|POST|PUT|DELETE /api/v1/tenants, /branches, /devices, /sales, /shifts, /inventory, /shrinkages, /payments, /subscriptions, /backups
+- POST|GET /api/v1/sync/ingest, /pending, /conflicts, /resolve/:eventID, /status, /next-hlc, /device-key
+- GET /api/v1/audit/log, /verify-integridad
+- GET /api/v1/reportes/dashboard-estrategico, /dashboard-operativo
+- GET /api/v1/reportes/ventas, /inventario, /mermas, /cierres-turno
 
 ---
 

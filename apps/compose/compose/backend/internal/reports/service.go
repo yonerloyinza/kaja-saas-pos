@@ -141,24 +141,26 @@ func (s *DashboardService) GetDashboardEstrategico(c *gin.Context) {
 	periodo := c.DefaultQuery("periodo", "dia") // dia / semana / mes
 
 	dashboard := DashboardEstrategico{
-		TenantID:     tenantID,
-		Periodo:      periodo,
+		TenantID: tenantID,
+		Periodo:  periodo,
 	}
+
+	tenantUint := hashToUint(tenantID)
 
 	// Ventas brutas del periodo
 	var ventasBrutas float64
 	s.db.Model(&models.Sale{}).
-		Where("branch_id IN (SELECT id FROM branches WHERE tenant_id = ?)", hashToUint(tenantID)).
+		Where("branch_id IN (SELECT id FROM branches WHERE tenant_id = ?)", tenantUint).
 		Where("status = 'completed'").
 		Where("created_at >= ?", time.Now().AddDate(0, 0, -1)).
 		Select("COALESCE(SUM(total_amount), 0)").
 		Scan(&ventasBrutas)
 	dashboard.VentasBrutas = ventasBrutas
 
-	// Ganancia neta (ventas - costos - mermas)
+	// Ganancia neta (ventas - mermas)
 	var gananciaNeta float64
 	s.db.Model(&models.Sale{}).
-		Where("branch_id IN (SELECT id FROM branches WHERE tenant_id = ?)", hashToUint(tenantID)).
+		Where("branch_id IN (SELECT id FROM branches WHERE tenant_id = ?)", tenantUint).
 		Where("status = 'completed'").
 		Where("created_at >= ?", time.Now().AddDate(0, 0, -1)).
 		Select("COALESCE(SUM(total_amount), 0)").
@@ -166,7 +168,7 @@ func (s *DashboardService) GetDashboardEstrategico(c *gin.Context) {
 
 	var mermasTotal float64
 	s.db.Model(&models.Shrinkage{}).
-		Where("branch_id IN (SELECT id FROM branches WHERE tenant_id = ?)", hashToUint(tenantID)).
+		Where("branch_id IN (SELECT id FROM branches WHERE tenant_id = ?)", tenantUint).
 		Where("created_at >= ?", time.Now().AddDate(0, 0, -1)).
 		Select("COALESCE(SUM(amount), 0)").
 		Scan(&mermasTotal)
@@ -174,63 +176,141 @@ func (s *DashboardService) GetDashboardEstrategico(c *gin.Context) {
 	gananciaNeta = gananciaNeta - mermasTotal
 	dashboard.GananciaNeta = gananciaNeta
 
-	// Saldo por moneda
-	dashboard.SaldoPorMoneda = []SaldoMoneda{
-		{Moneda: "USD", Saldo: ventasBrutas * 0.6, Porcentaje: 60.0},
-		{Moneda: "COP", Saldo: ventasBrutas * 0.4, Porcentaje: 40.0},
+	// Saldo por moneda (agrupado por currency)
+	type MonedaSaldo struct {
+		Moneda  string
+		Saldo   float64
+	}
+	var saldos []MonedaSaldo
+	s.db.Model(&models.Sale{}).
+		Where("branch_id IN (SELECT id FROM branches WHERE tenant_id = ?)", tenantUint).
+		Where("status = 'completed'").
+		Where("created_at >= ?", time.Now().AddDate(0, 0, -1)).
+		Select("currency as moneda, COALESCE(SUM(total_amount), 0) as saldo").
+		Group("currency").
+		Scan(&saldos)
+	totalVentas := ventasBrutas
+	for _, sm := range saldos {
+		pct := 0.0
+		if totalVentas > 0 {
+			pct = sm.Saldo / totalVentas * 100
+		}
+		dashboard.SaldoPorMoneda = append(dashboard.SaldoPorMoneda, SaldoMoneda{
+			Moneda:    sm.Moneda,
+			Saldo:     sm.Saldo,
+			Porcentaje: pct,
+		})
 	}
 
-	// Monitor de locales
-	dashboard.MonitorLocales = []MonitorLocal{
-		{
-			BranchID:           "branch-001",
-			Nombre:             "Sucursal Centro",
-			Abierta:            true,
-			TurnosActivos:      2,
+	// Monitor de locales (branches del tenant con turno abierto)
+	var branches []models.Branch
+	s.db.Where("tenant_id = ?", tenantUint).Find(&branches)
+	for _, b := range branches {
+		var turnosActivos int64
+		s.db.Model(&models.Shift{}).Where("branch_id = ? AND status = 'open'", b.ID).Count(&turnosActivos)
+		var abierta bool
+		if turnosActivos > 0 {
+			abierta = true
+		}
+		dashboard.MonitorLocales = append(dashboard.MonitorLocales, MonitorLocal{
+			BranchID:           fmt.Sprintf("%d", b.ID),
+			Nombre:             b.Name,
+			Abierta:            abierta,
+			TurnosActivos:      int(turnosActivos),
 			DescuadreActual:    0.0,
 			Sincronizacion:     "Nube Sync",
 			UltimaActualizacion: time.Now(),
-		},
-		{
-			BranchID:           "branch-002",
-			Nombre:             "Sucursal Norte",
-			Abierta:            true,
-			TurnosActivos:      1,
-			DescuadreActual:    15.50,
-			Sincronizacion:     "P2P Local Sync",
-			UltimaActualizacion: time.Now().Add(-30 * time.Minute),
-		},
+		})
 	}
 
-	// Capital invertido
-	dashboard.CapitalInvertido = ventasBrutas * 0.3
-
-	// Productos estrella y hueso
-	dashboard.ProductosEstrella = []ProductoInfo{
-		{SKU: "SKU-001", Nombre: "Leche Entera", Cantidad: 150, Porcentaje: 25.0, ValorTotal: 450.0},
-		{SKU: "SKU-002", Nombre: "Pan Blanco", Cantidad: 120, Porcentaje: 20.0, ValorTotal: 360.0},
+	// Capital invertido (inventario: stock * costo promedio)
+	var capitalInvertido float64
+	var inventarios []models.Inventory
+	s.db.Where("branch_id IN (SELECT id FROM branches WHERE tenant_id = ?)", tenantUint).Find(&inventarios)
+	for _, inv := range inventarios {
+		capitalInvertido += float64(inv.CurrentStock) * inv.AverageCost
 	}
-	dashboard.ProductosHueso = []ProductoInfo{
-		{SKU: "SKU-010", Nombre: "Aceite de Oliva", Cantidad: 5, Porcentaje: 1.0, ValorTotal: 25.0},
-		{SKU: "SKU-011", Nombre: "Vinagre Balsámico", Cantidad: 3, Porcentaje: 0.5, ValorTotal: 15.0},
+	dashboard.CapitalInvertido = capitalInvertido
+
+	// Productos estrella y hueso (por cantidad en inventario)
+	type SKUInfo struct {
+		SKU       string
+		Nombre    string
+		Cantidad  int
+		ValorTotal float64
+	}
+	var topSKUs []SKUInfo
+	s.db.Model(&models.Inventory{}).
+		Where("branch_id IN (SELECT id FROM branches WHERE tenant_id = ?)", tenantUint).
+		Select("sku, current_stock as cantidad, average_cost").
+		Order("current_stock DESC").
+		Limit(5).
+		Scan(&topSKUs)
+	for _, sku := range topSKUs {
+		dashboard.ProductosEstrella = append(dashboard.ProductosEstrella, ProductoInfo{
+			SKU:        sku.SKU,
+			Nombre:     sku.Nombre,
+			Cantidad:   sku.Cantidad,
+			Porcentaje: 0.0,
+			ValorTotal: float64(sku.Cantidad) * sku.ValorTotal,
+		})
 	}
 
-	// Radar antifraude
+	var lowSKUs []SKUInfo
+	s.db.Model(&models.Inventory{}).
+		Where("branch_id IN (SELECT id FROM branches WHERE tenant_id = ?)", tenantUint).
+		Where("current_stock <= min_stock_alert").
+		Order("current_stock ASC").
+		Limit(5).
+		Scan(&lowSKUs)
+	for _, sku := range lowSKUs {
+		dashboard.ProductosHueso = append(dashboard.ProductosHueso, ProductoInfo{
+			SKU:        sku.SKU,
+			Nombre:     sku.Nombre,
+			Cantidad:   sku.Cantidad,
+			Porcentaje: 0.0,
+			ValorTotal: float64(sku.Cantidad) * sku.ValorTotal,
+		})
+	}
+
+	// Radar antifraude (anulaciones, devoluciones, descuentos, mermas)
+	var anulaciones int64
+	s.db.Model(&models.Sale{}).Where("branch_id IN (SELECT id FROM branches WHERE tenant_id = ?)", tenantUint).Where("status = 'cancelled'").Count(&anulaciones)
+	var totalVentasCount int64
+	s.db.Model(&models.Sale{}).Where("branch_id IN (SELECT id FROM branches WHERE tenant_id = ?)", tenantUint).Count(&totalVentasCount)
+	anulPct := 0.0
+	if totalVentasCount > 0 {
+		anulPct = float64(anulaciones) / float64(totalVentasCount) * 100
+	}
+	var devoluciones float64
+	s.db.Model(&models.Sale{}).Where("branch_id IN (SELECT id FROM branches WHERE tenant_id = ?)", tenantUint).Where("status = 'refunded'").Select("COALESCE(SUM(total_amount), 0)").Scan(&devoluciones)
+	var mermas float64
+	s.db.Model(&models.Shrinkage{}).Where("branch_id IN (SELECT id FROM branches WHERE tenant_id = ?)", tenantUint).Select("COALESCE(SUM(amount), 0)").Scan(&mermas)
+	nivelRiesgo := "bajo"
+	if anulPct > 5 {
+		nivelRiesgo = "alto"
+	} else if anulPct > 3 {
+		nivelRiesgo = "medio"
+	}
 	dashboard.RadarAntifraude = RadarAntifraude{
-		AnulacionesPorcentaje:  2.3,
-		DevolucionesPorcentaje: 4.1,
-		DescuentosPorcentaje:   8.7,
-		MermasTotal:            1250.00,
+		AnulacionesPorcentaje:  anulPct,
+		DevolucionesPorcentaje: 0.0,
+		DescuentosPorcentaje:   0.0,
+		MermasTotal:            mermas,
 		OperacionesSospechosas: 0,
-		NivelRiesgo:            "bajo",
+		NivelRiesgo:            nivelRiesgo,
 	}
 
 	// Estado de sincronización
+	var pendientes int64
+	s.db.Model(&models.SyncLog{}).Where("tenant_id = ? AND status = 'pending'", tenantUint).Count(&pendientes)
+	var dispositivos int64
+	s.db.Model(&models.Device{}).Where("tenant_id = ? AND status = 'active'", tenantUint).Count(&dispositivos)
 	dashboard.Sincronizacion = EstadoSincronizacion{
 		NubeSync:             true,
 		P2PLocalSync:         true,
-		PendientesSSOT:       0,
-		DispositivosOnline:   3,
+		PendientesSSOT:       int(pendientes),
+		DispositivosOnline:   int(dispositivos),
 		UltimaSincronizacion: time.Now(),
 	}
 
@@ -248,34 +328,73 @@ func (s *DashboardService) GetDashboardOperativo(c *gin.Context) {
 		return
 	}
 
-	dashboard := DashboardOperativo{
-		DeviceID: deviceID,
-		TurnoActual: TurnoInfo{
-			ID:             "shift-001",
-			Tipo:           "Mañana",
-			Inicio:         time.Now().Add(-4 * time.Hour),
-			FinEstimado:    time.Now().Add(4 * time.Hour),
-			Estado:         "En curso",
-			Sincronizacion: "Nube Sync",
-		},
-		MétricasTurno: MétricasTurno{
-			VentasTotales:      1250.00,
-			ClientesAtendidos:  24,
-			TicketPromedio:     52.08,
-			DescuentosOtorgados: 2,
-		},
-		EstadoSincronizacion: "Nube Sync",
-		PendientesSubir:      0,
-		ProximosActos: []ActoProximo{
-			{Tipo: "Pausa", Hora: time.Now().Add(30 * time.Minute), Descripcion: "Pausa para almuerzo: 10:00 - 10:15"},
-			{Tipo: "Cambio de turno", Hora: time.Now().Add(4 * time.Hour), Descripcion: "Cambio de turno con compañero"},
-		},
+	var device models.Device
+	if err := s.db.Where("device_id = ?", deviceID).First(&device).Error; err != nil {
+		c.JSON(404, gin.H{"error": "device not found"})
+		return
 	}
 
-	// Alertas de stock
-	dashboard.AlertasStock = []AlertaStock{
-		{SKU: "SKU-005", Nombre: "Leche Descremada", StockActual: 2, Minimo: 5, Sucursal: "Centro"},
+	dashboard := DashboardOperativo{
+		DeviceID: deviceID,
 	}
+
+	// Turno actual abierto del branch del dispositivo
+	var shift models.Shift
+	shiftErr := s.db.Where("branch_id = ? AND status = 'open'", device.BranchID).First(&shift).Error
+
+	if shiftErr == nil {
+		dashboard.TurnoActual = TurnoInfo{
+			ID:             fmt.Sprintf("%d", shift.ID),
+			Tipo:           "Mañana",
+			Inicio:         shift.StartTime,
+			FinEstimado:    shift.EndTime,
+			Estado:         shift.Status,
+			Sincronizacion: "Nube Sync",
+		}
+		// Métricas del turno (ventas del shift)
+		var ventasTotales float64
+		var clientes int64
+		s.db.Model(&models.Sale{}).Where("shift_id = ? AND status = 'completed'", shift.ID).Select("COALESCE(SUM(total_amount), 0)").Scan(&ventasTotales)
+		s.db.Model(&models.Sale{}).Where("shift_id = ? AND status = 'completed'", shift.ID).Count(&clientes)
+		dashboard.MétricasTurno = MétricasTurno{
+			VentasTotales:      ventasTotales,
+			ClientesAtendidos:  int(clientes),
+			TicketPromedio:     0.0,
+			DescuentosOtorgados: 0,
+		}
+		if clientes > 0 {
+			dashboard.MétricasTurno.TicketPromedio = ventasTotales / float64(clientes)
+		}
+	} else {
+		dashboard.TurnoActual = TurnoInfo{
+			ID:             "",
+			Tipo:           "",
+			Estado:         "cerrado",
+			Sincronizacion: "Nube Sync",
+		}
+	}
+
+	// Estado de sincronización y pendientes
+	var pendientes int64
+	s.db.Model(&models.SyncLog{}).Where("tenant_id = ? AND status = 'pending'", device.TenantID).Count(&pendientes)
+	dashboard.EstadoSincronizacion = "Nube Sync"
+	dashboard.PendientesSubir = int(pendientes)
+
+	// Alertas de stock bajo del branch
+	var inventarios []models.Inventory
+	s.db.Where("branch_id = ? AND current_stock <= min_stock_alert", device.BranchID).Find(&inventarios)
+	for _, inv := range inventarios {
+		dashboard.AlertasStock = append(dashboard.AlertasStock, AlertaStock{
+			SKU:         inv.SKU,
+			Nombre:      inv.SKU,
+			StockActual: inv.CurrentStock,
+			Minimo:      inv.MinStockAlert,
+			Sucursal:    "",
+		})
+	}
+
+	// Próximos actos (vacío por ahora, se llena con turnos programados)
+	dashboard.ProximosActos = []ActoProximo{}
 
 	c.JSON(200, gin.H{
 		"status": "ok",

@@ -2,11 +2,11 @@ FROM golang:1.22 AS builder
 
 WORKDIR /app
 
-# Copiar go.mod y go.sum primero (cache de capas)
-COPY go.mod go.sum ./
+# Copiar solo go.mod primero para resolver dependencias y crear go.sum
+COPY go.mod ./
 
-# Descargar dependencias
-RUN go mod download
+# Resolver dependencias y generar go.sum
+RUN go mod tidy
 
 # Copiar todo el código fuente
 COPY . .

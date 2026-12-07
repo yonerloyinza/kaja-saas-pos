@@ -49,4 +49,8 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.livedata.ktx)
+    implementation(libs.ktor.client.cio)
+    implementation(libs.jmdns)
+    implementation(libs.ktor.server.core)
+    implementation(libs.ktor.server.ktor.io)
 }

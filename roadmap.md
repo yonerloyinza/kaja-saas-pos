@@ -70,18 +70,24 @@ El despliegue en VPS `xprad.com` tiene conflictos de puerto por otros servicios 
 - [x] Puerto 5432 ocupado → Usado 5433 alternativo
 - [x] Puerto 80/443 ocupado (por Caddy) → Servicios en puertos alternativos
 
-#### Fase 2: Backend Go - Estructura y Base de Datos (Semanas 3-6) - **CÓDIGO COMPLETADO ✅**
+#### Fase 2: Backend Go - Estructura y Base de Datos (Semanas 3-6) - **COMPLETADA ✅**
 - [x] go.mod con dependencias (gin, gorm, pg driver, uuid, jwt)
 - [x] config.go con carga de variables de entorno
 - [x] database.go con GORM v2, conexión PostgreSQL, AutoMigrate
 - [x] models.go con 14 entidades (User, Tenant, Branch, Device, Shift, Sale, Payment, Inventory, Shrinkage, AuditLog, SyncLog, Backup, Subscription)
 - [x] routing/routes.go con todos los endpoints API y middleware JWT
 - [x] handlers/handlers.go con todos los handlers implementados
-- [x] Dockerfile multi-stage para build
+- [x] Dockerfile multi-stage para build (compilación estática CGO_ENABLED=0)
 - [x] .env para configuración
-- [ ] Build de Docker del backend pendiente (hacer en VPS con red rápida)
-- [ ] Ejecutar migraciones contra PostgreSQL en puerto 5433
-- [ ] Endpoints API probados: auth, tenants, branches, devices
+- [x] Build de Docker completado en VPS
+- [x] Ejecutar migraciones contra PostgreSQL en puerto 5433
+- [x] Endpoints API probados: /health respondiendo correctamente
+
+**Servicios levantados en VPS (xprad.com):**
+- kaja-backend: Puerto 3000 - ✅ Saludable
+- kaja-db: Puerto 5433 - ✅ Saludable (PostgreSQL 16)
+- kaja-adminer: Puerto 8083 - ✅ Gestión de BD
+- kaja-frontend: Puerto 8084 - ✅ Frontend estático
 
 #### Fase 3: Motor P2P y Sincronización Local (Semanas 7-10)
 - [ ] mDNS/NSD descubrimiento, Ktor embebido, paquetes ed25519

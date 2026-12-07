@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
+	"kaja-backend/internal/audit"
 	"kaja-backend/internal/config"
 	"kaja-backend/internal/handlers"
 	"kaja-backend/internal/sync"
@@ -53,6 +54,10 @@ func Setup(db *gorm.DB, cfg *config.Config) *gin.Engine {
 		c.Set("branch_id", c.GetHeader("X-Branch-ID"))
 		c.Next()
 	})
+
+	// Middleware de auditoría automática (append-only, inmutable)
+	auditService := audit.NewAuditService(db)
+	r.Use(auditService.Middleware())
 
 	// Rutas de salud
 	r.GET("/health", func(c *gin.Context) {
@@ -128,6 +133,9 @@ func Setup(db *gorm.DB, cfg *config.Config) *gin.Engine {
 
 		// Sincronización P2P (Offline-First)
 		sync.RegisterRoutes(api, sync.NewSyncService(db, 1))
+
+		// Auditoría y seguridad (Fase 4)
+		audit.RegisterRoutes(api, audit.NewAuditService(db))
 	}
 
 	// Rutas públicas (sin auth requerida pero con headers opcionales)

@@ -1,7 +1,7 @@
 version: '3.8'
 
 services:
-  # Backend Go - Puerto 3000
+  # Backend Go - Enrutado por Traefik en kaja.xprad.com
   backend:
     build: ./backend
     container_name: kaja-backend
@@ -14,10 +14,21 @@ services:
       JWT_SECRET: change-this-very-secure-secret-key-minimum-32-characters-long!
       NODE_ENV: production
       SERVER_PORT: 3000
-    ports:
-      - 3000:3000
+    # Puerto interno solo para comunicación entre contenedores
+    expose:
+      - 3000
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.kaja-backend.entrypoints=websecure"
+      - "traefik.http.routers.kaja-backend.rule=Host(`kaja.xprad.com`)"
+      - "traefik.http.routers.kaja-backend.tls.certresolver=lets-encrypt"
+      - "traefik.http.routers.kaja-backend.service=kaja-backend-service"
+      - "traefik.http.services.kaja-backend-service.loadbalancer.server.port=3000"
+    networks:
+      - default
+      - public
 
-  # Base de datos PostgreSQL - Puerto alternativo 5433
+  # Base de datos PostgreSQL
   db:
     image: postgres:16-alpine
     container_name: kaja-db
@@ -35,6 +46,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - default
 
   # Adminer para gestión de BD - Puerto 8083
   adminer:
@@ -43,6 +56,8 @@ services:
     restart: unless-stopped
     ports:
       - 8083:8080
+    networks:
+      - default
 
   # Frontend nginx - Puerto 8084
   frontend:
@@ -53,6 +68,14 @@ services:
       - 8084:80
     volumes:
       - ./frontend/dist:/usr/share/nginx/html:ro
+    networks:
+      - default
+
+networks:
+  default:
+    driver: bridge
+  public:
+    external: true
 
 volumes:
   pg_data:

@@ -12,6 +12,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"kaja-backend/internal/config"
 	"kaja-backend/internal/handlers"
+	"kaja-backend/internal/sync"
 	"gorm.io/gorm"
 )
 
@@ -124,6 +125,9 @@ func Setup(db *gorm.DB, cfg *config.Config) *gin.Engine {
 		// Backups
 		api.POST("/backups/trigger", handlers.TriggerBackup(db))
 		api.GET("/backups", handlers.ListBackups(db))
+
+		// Sincronización P2P (Offline-First)
+		sync.RegisterRoutes(api, sync.NewSyncService(db, 1))
 	}
 
 	// Rutas públicas (sin auth requerida pero con headers opcionales)

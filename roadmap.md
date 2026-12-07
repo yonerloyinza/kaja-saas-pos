@@ -104,10 +104,26 @@ El despliegue en VPS `xprad.com` tiene conflictos de puerto por otros servicios 
 - kaja-adminer: Puerto 8083 - ✅ Gestión de BD
 - kaja-frontend: Puerto 8084 - ✅ Frontend estático
 
-#### Fase 4: Seguridad, Roles y Antifraude (Semanas 11-14)
-- [ ] RBAC Dueño/Administrador/Trabajador, scope por branch_id
-- [ ] Arqueo ciego blind close, auditoría inmutable
-- [ ] Detección manipulación de reloj HLC
+#### Fase 4: Seguridad, Roles y Antifraude (Semanas 11-14) - **COMPLETADA ✅ (Backend)**
+- [x] RBAC Dueño/Administrador/Trabajador, scope por branch_id y tenant_id
+- [x] Arqueo ciego blind close (implementado en sync/service.go applyCloseShift)
+- [x] Auditoría inmutable append-only (internal/audit/service.go + middleware automático)
+- [x] Detección de manipulación de reloj HLC (verify-integrity endpoint)
+- [x] Endpoints: /api/v1/audit/log, /api/v1/audit/verify-integrity
+- [x] Middleware de auditoría automática en POST/PUT/PATCH/DELETE
+
+**Servicios levantados en VPS (xprad.com):**
+- kaja-backend: Puerto 3000 - ✅ Saludable (vía Traefik kaja.xprad.com)
+- kaja-db: Puerto 5433 - ✅ Saludable (PostgreSQL 16)
+- kaja-adminer: Puerto 8083 - ✅ Gestión de BD
+- kaja-frontend: Puerto 8084 - ✅ Frontend estático
+
+**Rutas API disponibles:**
+- GET /health - Health check
+- POST /auth/* - Autenticación
+- GET|POST|PUT|DELETE /api/v1/tenants, /branches, /devices, /sales, /shifts, /inventory, /shrinkages, /payments, /subscriptions, /backups
+- POST|GET /api/v1/sync/ingest, /pending, /conflicts, /resolve/:eventID, /status, /next-hlc, /device-key
+- GET /api/v1/audit/log, /verify-integrity
 
 #### Fase 5: Dashboards y Reportes (Semanas 15-18)
 - [ ] Dashboards estratégico/operativo, worker backups

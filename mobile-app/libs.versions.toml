@@ -1,0 +1,34 @@
+[versions]
+agp = "8.2.0"
+kotlin = "1.9.22"
+compose = "1.6.8"
+material3 = "1.2.0"
+ktor = "2.3.7"
+kotlinx-serialization = "1.6.3"
+kotlinx-coroutines = "1.8.0"
+coil = "2.6.0"
+sqldelight = "1.6.2"
+
+[libraries]
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version = "1.12.0" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version = "1.8.2" }
+androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version = "2.7.0" }
+androidx-lifecycle-livedata-ktx = { group = "androidx.lifecycle", name = "lifecycle-livedata-ktx", version = "2.7.0" }
+ktor-client-core = { group = "io.ktor", name = "ktor-client-core-jvm", version = "2.3.7" }
+ktor-client-content-negotiation = { group = "io.ktor", name = "ktor-client-content-negotiation-jvm", version = "2.3.7" }
+ktor-serialization-json = { group = "io.ktor", name = "ktor-serialization-json-jvm", version = "2.3.7" }
+kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version = "1.8.0" }
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version = "1.6.3" }
+compose-runtime = { group = "androidx.compose.runtime", name = "runtime", version = "1.6.8" }
+compose-foundation = { group = "androidx.compose.foundation", name = "foundation", version = "1.6.8" }
+compose-material = { group = "androidx.compose.material", name = "material", version = "1.6.8" }
+compose-ui = { group = "androidx.compose.ui", name = "ui", version = "1.6.8" }
+material3 = { group = "com.google.android.material", name = "material3", version = "1.2.0" }
+coil-compose = { group = "io.coil-kt.coil", name = "coil-compose", version = "2.6.0" }
+
+[plugins]
+multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+application = { id = "com.android.application", version.ref = "agp" }
+compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+sqldelight = { id = "app.cash.sqldelight", version = "1.6.2" }
